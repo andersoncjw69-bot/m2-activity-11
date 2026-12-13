@@ -1,27 +1,101 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-// TODO 1: Build a workout timer that can pause and never double-counts.
-//
-// Outcome: useWorkoutTimer() returns { status, elapsedMs, start, pause, resume, stop }.
-//          status is 'idle', 'running' or 'paused'. While running, elapsedMs updates about four times
-//          a second; while paused it holds still; resuming carries on from the same second. Calling
-//          start while running, or resume while not paused, changes nothing. stop() returns
-//          { startTime, endTime, activeMs } (two Dates and the milliseconds spent running, pauses
-//          excluded), resets the timer to idle at zero, and returns null if there was no workout.
-// Verify:  start, wait 5 s, pause for a minute, resume, wait 3 s, finish: activeMs is about 8000.
-//          Tap Start twice quickly: the time does not jump.
-// Reflect (in your Notes doc): why does counting ticks drift, and what do you measure instead?
-//
-// Your code below ↓
 export function useWorkoutTimer() {
-  return {
-    status: 'idle',
-    elapsedMs: 0,
-    start() {},
-    pause() {},
-    resume() {},
-    stop() {
+  const [status, setStatus] = useState('idle');
+  const [elapsedMs, setElapsedMs] = useState(0);
+  const statusRef = useRef('idle');
+  const startTimeRef = useRef(null);
+  const runStartedAtRef = useRef(null);
+  const activeMsRef = useRef(0);
+
+  const updateStatus = useCallback((nextStatus) => {
+    statusRef.current = nextStatus;
+    setStatus(nextStatus);
+  }, []);
+
+  const elapsedAt = useCallback((now) => {
+    if (runStartedAtRef.current === null) {
+      return activeMsRef.current;
+    }
+    return activeMsRef.current + (now - runStartedAtRef.current);
+  }, []);
+
+  useEffect(() => {
+    if (status !== 'running') {
+      return undefined;
+    }
+
+    const updateElapsed = () => setElapsedMs(elapsedAt(Date.now()));
+    updateElapsed();
+    const interval = setInterval(updateElapsed, 250);
+    return () => clearInterval(interval);
+  }, [elapsedAt, status]);
+
+  useEffect(() => () => {
+    statusRef.current = 'idle';
+  }, []);
+
+  const start = useCallback(() => {
+    if (statusRef.current !== 'idle') {
+      return;
+    }
+
+    const now = Date.now();
+    startTimeRef.current = new Date(now);
+    runStartedAtRef.current = now;
+    activeMsRef.current = 0;
+    setElapsedMs(0);
+    updateStatus('running');
+  }, [updateStatus]);
+
+  const pause = useCallback(() => {
+    if (statusRef.current !== 'running') {
+      return;
+    }
+
+    const now = Date.now();
+    activeMsRef.current = elapsedAt(now);
+    runStartedAtRef.current = null;
+    setElapsedMs(activeMsRef.current);
+    updateStatus('paused');
+  }, [elapsedAt, updateStatus]);
+
+  const resume = useCallback(() => {
+    if (statusRef.current !== 'paused') {
+      return;
+    }
+
+    runStartedAtRef.current = Date.now();
+    updateStatus('running');
+  }, [updateStatus]);
+
+  const stop = useCallback(() => {
+    if (statusRef.current === 'idle') {
       return null;
-    },
+    }
+
+    const now = Date.now();
+    const activeMs = elapsedAt(now);
+    const session = {
+      startTime: startTimeRef.current,
+      endTime: new Date(now),
+      activeMs,
+    };
+
+    startTimeRef.current = null;
+    runStartedAtRef.current = null;
+    activeMsRef.current = 0;
+    setElapsedMs(0);
+    updateStatus('idle');
+    return session;
+  }, [elapsedAt, updateStatus]);
+
+  return {
+    status,
+    elapsedMs,
+    start,
+    pause,
+    resume,
+    stop,
   };
 }

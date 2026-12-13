@@ -1,0 +1,14 @@
+{
+  "name": "m2-activity-11",
+  "private": true,
+  "workspaces": [
+    "M2-Template-activity-11-workout-logger/activity-11-workout-logger"
+  ],
+  "main": "M2-Template-activity-11-workout-logger/activity-11-workout-logger/App.js",
+  "scripts": {
+    "start": "expo start",
+    "android": "expo run:android",
+    "doctor": "npx expo-doctor",
+    "export:android": "expo export --platform android"
+  }
+}
